@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SRT & Audio Sync Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link rel="icon" type="image/x-icon" href="https://cdn-icons-png.flaticon.com/512/8744/8744716.png">
+    <style>
+        /* Reset & Base */
+        body {
+            height: 100vh;
+            overflow: hidden; /* Ngăn cuộn trang chính */
+        }
+
+        /* Custom Scrollbar cho danh sách */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 8px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background-color: #cbd5e1;
+            border-radius: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background-color: #94a3b8;
+        }
+        
+        /* Subtitle Row Styling */
+        .subtitle-row {
+            transition: background-color 0.15s ease;
+            border-left: 4px solid transparent;
+        }
+        .subtitle-row.active {
+            background-color: #eff6ff; /* blue-50 */
+            border-left-color: #2563eb; /* blue-600 */
+            font-weight: 600;
+        }
+        .subtitle-row:hover:not(.active) {
+            background-color: #f8fafc;
+        }
+
+        /* Range Slider Styling (Optional refinement) */
+        input[type=range] {
+            accent-color: #2563eb;
+        }
+    </style>
+</head>
+<body class="bg-white text-slate-700 font-sans flex flex-row">
+
+    <!-- CỘT TRÁI: ĐIỀU KHIỂN (25%) -->
+    <aside class="w-1/4 min-w-[300px] h-full bg-slate-50 border-r border-slate-200 flex flex-col shadow-lg z-20">
+        
+        <!-- Header nhỏ -->
+        <div class="p-6 border-b border-slate-200 bg-white">
+            <h1 class="text-xl font-extrabold text-slate-800 tracking-tight flex items-center gap-2">
+                <i class="fa-solid fa-layer-group text-blue-600"></i> SRT Sync Pro
+            </h1>
+        </div>
+
+        <!-- Phần Input Files -->
+        <div class="p-6 space-y-4 flex-none overflow-y-auto">
+            
+            <!-- Audio Input -->
+            <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+                <label class="block text-xs font-bold text-slate-400 uppercase mb-2">1. Âm thanh</label>
+                <div class="flex items-center gap-3">
+                    <label for="audioInput" class="cursor-pointer bg-blue-50 text-blue-700 hover:bg-blue-100 px-4 py-2 rounded-lg text-sm font-semibold transition flex-none">
+                        <i class="fa-solid fa-music mr-1"></i> Chọn File
+                    </label>
+                    <span id="audioFileName" class="text-xs text-slate-500 truncate">Chưa chọn...</span>
+                </div>
+                <input type="file" id="audioInput" accept="audio/*" class="hidden" />
+            </div>
+
+            <!-- SRT Input -->
+            <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+                <label class="block text-xs font-bold text-slate-400 uppercase mb-2">2. Phụ đề (.srt)</label>
+                <div class="flex items-center gap-3">
+                    <label for="srtInput" class="cursor-pointer bg-green-50 text-green-700 hover:bg-green-100 px-4 py-2 rounded-lg text-sm font-semibold transition flex-none">
+                        <i class="fa-regular fa-file-lines mr-1"></i> Chọn File
+                    </label>
+                    <span id="srtFileName" class="text-xs text-slate-500 truncate">Chưa chọn...</span>
+                </div>
+                <input type="file" id="srtInput" accept=".srt" class="hidden" />
+            </div>
+
+            <!-- Status -->
+            <div id="statusArea" class="hidden bg-green-100 text-green-800 px-4 py-2 rounded-lg text-xs font-medium text-center">
+                <i class="fa-solid fa-check-circle mr-1"></i> Đã sẵn sàng!
+            </div>
+        </div>
+
+        <!-- Phần Controls (Sticky Bottom of Sidebar or Flex) -->
+        <div class="flex-1 p-6 flex flex-col justify-end space-y-6 border-t border-slate-200 bg-white">
+            
+            <!-- Audio Element (Native - Hidden visual but functional) -->
+            <audio id="audioPlayer" class="w-full h-8 mb-2 hidden"></audio>
+            
+            <!-- Custom Controls -->
+            <div class="grid grid-cols-3 gap-3">
+                <button onclick="controlAudio('play')" class="col-span-1 bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-xl shadow-md transition transform active:scale-95 flex flex-col items-center justify-center gap-1">
+                    <i class="fa-solid fa-play text-lg"></i>
+                    <span class="text-[10px] uppercase font-bold">Phát</span>
+                </button>
+                <button onclick="controlAudio('pause')" class="col-span-1 bg-slate-200 hover:bg-slate-300 text-slate-700 py-3 rounded-xl shadow-sm transition transform active:scale-95 flex flex-col items-center justify-center gap-1">
+                    <i class="fa-solid fa-pause text-lg"></i>
+                    <span class="text-[10px] uppercase font-bold">Dừng</span>
+                </button>
+                <button onclick="controlAudio('reset')" class="col-span-1 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 py-3 rounded-xl shadow-sm transition transform active:scale-95 flex flex-col items-center justify-center gap-1">
+                    <i class="fa-solid fa-rotate-left text-lg"></i>
+                    <span class="text-[10px] uppercase font-bold">Reset</span>
+                </button>
+            </div>
+
+            <!-- Offset Controls -->
+            <div class="bg-yellow-50 rounded-xl p-4 border border-yellow-200">
+                <div class="flex justify-between items-center mb-3">
+                    <span class="text-xs font-bold text-yellow-800 uppercase">Chỉnh lệch (Offset)</span>
+                    <span id="offsetDisplay" class="font-mono text-xs font-bold bg-white px-2 py-1 rounded border border-yellow-200 text-slate-700">0ms</span>
+                </div>
+                <div class="grid grid-cols-4 gap-1">
+                    <button onclick="adjustOffset(-500)" class="bg-white border border-yellow-300 text-yellow-800 rounded p-1 hover:bg-yellow-100 text-xs font-bold transition">-0.5s</button>
+                    <button onclick="adjustOffset(-100)" class="bg-white border border-yellow-300 text-yellow-800 rounded p-1 hover:bg-yellow-100 text-xs font-bold transition">-0.1s</button>
+                    <button onclick="adjustOffset(100)" class="bg-white border border-yellow-300 text-yellow-800 rounded p-1 hover:bg-yellow-100 text-xs font-bold transition">+0.1s</button>
+                    <button onclick="adjustOffset(500)" class="bg-white border border-yellow-300 text-yellow-800 rounded p-1 hover:bg-yellow-100 text-xs font-bold transition">+0.5s</button>
+                </div>
+            </div>
+
+        </div>
+    </aside>
+
+    <!-- CỘT PHẢI: HIỂN THỊ & DANH SÁCH (75%) -->
+    <main class="flex-1 h-full flex flex-col bg-slate-100 relative">
+        
+        <!-- Màn hình hiển thị Sub (Fixed Height) -->
+        <div class="flex-none h-1/3 bg-slate-900 flex flex-col items-center justify-center p-8 relative shadow-xl z-10">
+            <!-- Time Display -->
+            <div id="timeDisplay" class="absolute top-4 right-6 font-mono text-slate-400 text-sm">00:00:00</div>
+            
+            <!-- Subtitle Text -->
+            <div class="w-full max-w-4xl text-center">
+                <p id="currentSubtitle" class="text-white text-3xl md:text-4xl lg:text-5xl font-medium leading-snug drop-shadow-lg transition-all duration-100 select-none">
+                    ...
+                </p>
+            </div>
+
+            <!-- Progress Bar (Visual only) -->
+            <div class="absolute bottom-0 left-0 w-full h-1.5 bg-slate-800 cursor-pointer" id="progressBarContainer">
+                <div id="progressBar" class="h-full bg-blue-500 w-0 transition-all duration-100 ease-linear"></div>
+            </div>
+        </div>
+
+        <!-- Toolbar cho List -->
+        <div class="flex-none bg-white border-b border-slate-200 px-6 py-3 flex justify-between items-center shadow-sm z-10">
+            <h3 class="font-bold text-slate-700 flex items-center gap-2">
+                <i class="fa-solid fa-list-ul text-slate-400"></i> Danh sách câu thoại 
+                <span id="totalSubs" class="bg-slate-100 text-slate-500 text-xs px-2 py-1 rounded-full">0</span>
+            </h3>
+            
+            <!-- Auto Scroll Toggle -->
+            <label class="flex items-center cursor-pointer gap-2 select-none">
+                <input type="checkbox" id="autoScrollToggle" class="accent-blue-600 w-4 h-4" checked>
+                <span class="text-sm font-medium text-slate-600">Tự động cuộn</span>
+            </label>
+        </div>
+
+        <!-- Danh sách cuộn (Remaining Height) -->
+        <div id="listContainer" class="flex-1 overflow-y-auto custom-scrollbar bg-white">
+            <table class="w-full text-left border-collapse">
+                <thead class="bg-slate-50 sticky top-0 z-10 text-xs font-bold text-slate-500 uppercase tracking-wider shadow-sm">
+                    <tr>
+                        <th class="p-4 w-16 text-center">#</th>
+                        <th class="p-4 w-28">Bắt đầu</th>
+                        <th class="p-4 w-28">Kết thúc</th>
+                        <th class="p-4">Nội dung</th>
+                    </tr>
+                </thead>
+                <tbody id="subtitleTableBody" class="text-sm text-slate-600 divide-y divide-slate-100">
+                    <!-- Nội dung sẽ được render ở đây -->
+                    <tr>
+                        <td colspan="4" class="p-8 text-center text-slate-400 italic">
+                            Vui lòng chọn file Âm thanh và Phụ đề ở cột trái để bắt đầu.
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </main>
+
+    <script>
+        // --- State ---
+        let subtitles = [];
+        let globalOffset = 0; 
+        let activeIndex = -1;
+        let isReady = false;
+
+        // --- DOM Elements ---
+        const audioInput = document.getElementById('audioInput');
+        const srtInput = document.getElementById('srtInput');
+        const audioPlayer = document.getElementById('audioPlayer');
+        
+        // Displays
+        const audioFileName = document.getElementById('audioFileName');
+        const srtFileName = document.getElementById('srtFileName');
+        const statusArea = document.getElementById('statusArea');
+        const currentSubtitleEl = document.getElementById('currentSubtitle');
+        const timeDisplay = document.getElementById('timeDisplay');
+        const progressBar = document.getElementById('progressBar');
+        const progressBarContainer = document.getElementById('progressBarContainer');
+
+        // List & Controls
+        const subtitleTableBody = document.getElementById('subtitleTableBody');
+        const totalSubsEl = document.getElementById('totalSubs');
+        const offsetDisplay = document.getElementById('offsetDisplay');
+        const autoScrollToggle = document.getElementById('autoScrollToggle');
+        const listContainer = document.getElementById('listContainer');
+
+        // --- Initial Setup ---
+        
+        // Click progress bar to seek
+        progressBarContainer.addEventListener('click', (e) => {
+            if(!isReady) return;
+            const rect = progressBarContainer.getBoundingClientRect();
+            const pos = (e.clientX - rect.left) / rect.width;
+            if(audioPlayer.duration) {
+                audioPlayer.currentTime = pos * audioPlayer.duration;
+            }
+        });
+
+        // --- File Handling ---
+
+        audioInput.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                audioPlayer.src = URL.createObjectURL(file);
+                audioFileName.innerHTML = `<span class="font-semibold text-blue-700">${file.name}</span>`;
+                checkReady();
+            }
+        });
+
+        srtInput.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                srtFileName.innerHTML = `<span class="font-semibold text-green-700">${file.name}</span>`;
+                const reader = new FileReader();
+                reader.onload = function(evt) {
+                    parseSRT(evt.target.result);
+                    checkReady();
+                };
+                reader.readAsText(file);
+            }
+        });
+
+        function checkReady() {
+            if (audioPlayer.src && subtitles.length > 0) {
+                isReady = true;
+                statusArea.classList.remove('hidden');
+                // Reset UI
+                activeIndex = -1;
+                renderList();
+                currentSubtitleEl.innerText = "Sẵn sàng phát...";
+            }
+        }
+
+        // --- Parsing Logic ---
+
+        function parseSrtTime(timeString) {
+            if (!timeString) return 0;
+            timeString = timeString.replace(',', '.');
+            const parts = timeString.split(':');
+            const secondsParts = parts[2].split('.');
+            const hours = parseInt(parts[0], 10);
+            const minutes = parseInt(parts[1], 10);
+            const seconds = parseInt(secondsParts[0], 10);
+            const ms = parseInt(secondsParts[1], 10);
+            return (hours * 3600) + (minutes * 60) + seconds + (ms / 1000);
+        }
+
+        function formatTime(seconds) {
+            const date = new Date(0);
+            date.setMilliseconds(seconds * 1000);
+            return date.toISOString().substr(11, 12); // 00:00:00.000
+        }
+
+        function parseSRT(data) {
+            data = data.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+            const blocks = data.split('\n\n');
+            subtitles = [];
+
+            blocks.forEach((block) => {
+                const lines = block.split('\n').filter(line => line.trim() !== '');
+                if (lines.length >= 2) {
+                    let timeLineIndex = 0;
+                    if (!lines[0].includes('-->')) {
+                         if (lines[1] && lines[1].includes('-->')) timeLineIndex = 1;
+                         else return; 
+                    }
+                    const timeLine = lines[timeLineIndex];
+                    const [startStr, endStr] = timeLine.split(' --> ');
+                    
+                    if (startStr && endStr) {
+                        const content = lines.slice(timeLineIndex + 1).join('<br>');
+                        subtitles.push({
+                            id: subtitles.length + 1,
+                            start: parseSrtTime(startStr.trim()),
+                            end: parseSrtTime(endStr.trim()),
+                            text: content
+                        });
+                    }
+                }
+            });
+        }
+
+        function renderList() {
+            totalSubsEl.innerText = subtitles.length;
+            let html = '';
+            subtitles.forEach((sub, idx) => {
+                html += `
+                    <tr id="sub-row-${idx}" 
+                        class="subtitle-row cursor-pointer group border-b border-slate-100"
+                        onclick="seekTo(${sub.start})">
+                        <td class="p-4 text-center font-mono text-xs text-slate-400 group-hover:text-blue-500">${sub.id}</td>
+                        <td class="p-4 font-mono text-blue-600 text-xs whitespace-nowrap">${formatTime(sub.start)}</td>
+                        <td class="p-4 font-mono text-slate-400 text-xs whitespace-nowrap">${formatTime(sub.end)}</td>
+                        <td class="p-4 text-slate-800 text-base leading-snug">${sub.text}</td>
+                    </tr>
+                `;
+            });
+            subtitleTableBody.innerHTML = html;
+        }
+
+        // --- Core Audio Logic ---
+
+        audioPlayer.addEventListener('timeupdate', () => {
+            const currentTime = audioPlayer.currentTime;
+            const duration = audioPlayer.duration;
+            
+            // Update Time Display
+            timeDisplay.innerText = formatTime(currentTime).split('.')[0]; // Only HH:MM:SS
+            
+            // Update Progress Bar
+            if(duration) {
+                const percent = (currentTime / duration) * 100;
+                progressBar.style.width = `${percent}%`;
+            }
+
+            // Sync Subtitles
+            const offsetSec = globalOffset / 1000;
+            const adjustedTime = currentTime - offsetSec;
+
+            const newActiveIndex = subtitles.findIndex(sub => 
+                adjustedTime >= sub.start && adjustedTime <= sub.end
+            );
+
+            if (newActiveIndex !== activeIndex) {
+                // Remove old active
+                if (activeIndex !== -1) {
+                    const oldRow = document.getElementById(`sub-row-${activeIndex}`);
+                    if (oldRow) oldRow.classList.remove('active');
+                }
+
+                // Add new active
+                if (newActiveIndex !== -1) {
+                    const newRow = document.getElementById(`sub-row-${newActiveIndex}`);
+                    if (newRow) {
+                        newRow.classList.add('active');
+                        if (autoScrollToggle.checked) {
+                            scrollRowIntoView(newRow);
+                        }
+                    }
+                    currentSubtitleEl.innerHTML = subtitles[newActiveIndex].text;
+                } else {
+                    currentSubtitleEl.innerHTML = '...';
+                }
+                activeIndex = newActiveIndex;
+            }
+        });
+
+        function scrollRowIntoView(element) {
+             element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        // --- User Controls ---
+
+        window.controlAudio = function(action) {
+            if(!isReady) {
+                alert("Vui lòng chọn file âm thanh và phụ đề trước!");
+                return;
+            }
+            if (action === 'play') audioPlayer.play();
+            if (action === 'pause') audioPlayer.pause();
+            if (action === 'reset') {
+                audioPlayer.pause();
+                audioPlayer.currentTime = 0;
+            }
+        };
+
+        window.seekTo = function(seconds) {
+            if(!isReady) return;
+            audioPlayer.currentTime = seconds;
+            audioPlayer.play();
+        };
+
+        window.adjustOffset = function(ms) {
+            globalOffset += ms;
+            const sign = globalOffset > 0 ? '+' : '';
+            offsetDisplay.innerText = `${sign}${globalOffset}ms`;
+            // Trigger visual update
+            audioPlayer.dispatchEvent(new Event('timeupdate'));
+        };
+
+    </script>
+</body>
+</html>
